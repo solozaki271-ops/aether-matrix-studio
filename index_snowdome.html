@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Aether Matrix Studio</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #060911; color: #e2e8f0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .app { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  .top-hud {
+    flex: 0 0 auto; background: #0b1120; border-bottom: 1px solid #1e293b;
+    padding: 6px 10px; display: flex; flex-direction: column; gap: 5px;
+    max-height: 44vh; overflow-y: auto;
+  }
+  .hud-head, .btn-row, .controls-grid, .cols-row, .preset-strip {
+    display: flex; gap: 5px; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  }
+  .controls-grid { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; }
+  .preset-strip { justify-content: flex-start; }
+  .brand { font-weight: 800; font-size: 13px; color: #38bdf8; }
+  .tag {
+    font-size: 10px; padding: 2px 7px; border-radius: 999px;
+    background: #131c31; border: 1px solid #334155; color: #bae6fd;
+  }
+  button, label.pick, select, input[type="number"] {
+    border: 1px solid #334155; background: #172033; color: #f8fafc;
+    border-radius: 8px; padding: 5px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .chip { padding: 3px 7px; font-size: 10px; border-radius: 999px; background: #0f172a; }
+  .chip.on { border-color: #38bdf8; background: #0c3b64; color: #e0f2fe; }
+  label.pick { background: #0c3b64; border-color: #0284c7; }
+  button.active { background: #4a1d5e; border-color: #e879f9; }
+  button.rec { background: #14532d; border-color: #22c55e; }
+  button.stop { background: #7f1d1d; border-color: #ef4444; }
+  input[type="file"] { display: none; }
+  input[type="number"] { width: 68px; text-align: center; color: #38bdf8; cursor: text; }
+  input[type="range"] { flex: 1 1 130px; accent-color: #38bdf8; }
+  select { width: 100%; background: #0f172a; }
+  .stage-wrap {
+    flex: 1 1 auto; position: relative; background: #05070e;
+    display: flex; align-items: center; justify-content: center; padding: 8px; overflow: hidden;
+  }
+  canvas#screen {
+    height: 100%; width: auto; max-width: 100%; aspect-ratio: 9 / 16;
+    display: block; border-radius: 14px; background: #060811;
+    box-shadow: 0 14px 36px rgba(0,0,0,.6);
+  }
+  .log-bar {
+    position: absolute; bottom: 14px; left: 14px; right: 14px;
+    background: rgba(10,15,28,.88); border: 1px solid rgba(56,189,248,.35);
+    border-radius: 8px; padding: 5px 10px; font-size: 11px; color: #7dd3fc;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  a#dlBtn {
+    display: none; background: #16a34a; color: #fff; text-decoration: none;
+    padding: 3px 9px; border-radius: 6px; font-weight: 700; white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top-hud">
+    <div class="hud-head">
+      <span class="brand">Aether Matrix Studio</span>
+      <span id="fpsBadge" class="tag">running · -- fps</span>
+      <span id="colsBadge" class="tag">COLS: 220</span>
+      <span id="srcBadge" class="tag">SRC: DEMO</span>
+    </div>
+
+    <div class="btn-row">
+      <label class="pick" for="fileInput">Load Video</label>
+      <input id="fileInput" type="file" accept="video/*,image/*" />
+      <button id="playBtn" type="button">Pause/Play</button>
+      <button id="rippleBtn" class="active" type="button">Ripples: ON</button>
+      <button id="motionBtn" class="active" type="button">Motion: ON</button>
+      <button id="editorBtn" class="active" type="button">canal.py: ON</button>
+      <button id="langBtn" type="button">AR</button>
+      <button id="resetBtn" type="button">Reset</button>
+      <button id="recBtn" class="rec" type="button">Record</button>
+    </div>
+
+    <div class="preset-strip" id="resPresets">
+      <button class="chip on" data-cols="220" type="button">220 · Draft</button>
+      <button class="chip" data-cols="278" type="button">278 · Studio</button>
+      <button class="chip" data-cols="360" type="button">360 · HD</button>
+      <button class="chip" data-cols="480" type="button">480 · Ultra</button>
+      <button class="chip" data-cols="650" type="button">650 · Max</button>
+    </div>
+
+    <div class="controls-grid">
+      <select id="styleSel">
+        <option value="canal_tiles" selected>Canal ASCII Tiles (Shine)</option>
+        <option value="dots">Dot Matrix (Fountain)</option>
+        <option value="squares">Pixel Cells</option>
+        <option value="glyphs">ASCII Mix</option>
+        <option value="code_reader_bar">Code Line Reads -> Video Steps</option>
+      </select>
+      <select id="colorSel">
+        <option value="vivid" selected>Vivid Glow</option>
+        <option value="source">Original RGB</option>
+        <option value="neon">Neon Pulse</option>
+        <option value="mono">Monochrome</option>
+        <option value="matrix">Matrix Green</option>
+        <option value="cyberpunk">Cyberpunk</option>
+        <option value="sunset">Sunset</option>
+        <option value="ice">Ice Cyan</option>
+        <option value="crimson">Crimson ASCII</option>
+      </select>
+    </div>
+
+    <div class="preset-strip" id="colorPresets">
+      <button class="chip on" data-color="vivid" type="button">Vivid</button>
+      <button class="chip" data-color="matrix" type="button">Matrix</button>
+      <button class="chip" data-color="cyberpunk" type="button">Cyberpunk</button>
+      <button class="chip" data-color="sunset" type="button">Sunset</button>
+      <button class="chip" data-color="ice" type="button">Ice Cyan</button>
+      <button class="chip" data-color="crimson" type="button">Crimson</button>
+    </div>
+
+    <div class="cols-row">
+      <button id="add40Btn" type="button">+40</button>
+      <button id="add100Btn" type="button">+100</button>
+      <input id="colsRange" type="range" min="220" max="650" step="10" value="220" />
+      <input id="colsNum" type="number" min="220" max="650" step="10" value="220" />
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="screen" width="540" height="960"></canvas>
+    <div class="log-bar">
+      <span id="logText">Presets active · 220–650 cols + 9 color modes + canal.py</span>
+      <a id="dlBtn" href="#">Download</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const MIN_COLS = 220, MAX_COLS = 650, DEFAULT_COLS = 220;
+const GLYPHS = " .:-=+*#%@";
+const READER_LINES = [[88, "    return 0"], [89, "  if k < 13:"], [90, "    return 2 + int(round(11 * ((k - 13) / 31) ** 1.6))"], [91, "  return 13"], [92, "def raise_tower():"], [93, "  \"\"\"the lattice tower, typed row by row: antenna, two decks, four legs,\"\"\""], [94, "  for i in range(TOWER_H):"], [95, "    bw, nxt = half_width(i), half_width(i + 1)"], [96, "    paint = ORANGE if (i % 6 == 0 or i % 6 == 5) else CREAM"], [97, "    arch = min(1 - 29 * 0.8, bw - 3)"], [98, "    for dc in range(-hw - 1, hw + 2):"], [99, "      a = abs(dc)"], [100, "      if i in (10, 11, 13, 26, 27):"], [134, "def hang_ornaments(rng):"], [135, "  y, th = [], []"], [136, "  for k in TIERS:"], [137, "    n_orn = int(rng.choice([0, 08, int(RQ*13) + 17])), (-42, int(RQ*13) + 17))"], [138, "    th.append(np.arange(n) * (2 * np.pi / n) + rng.uniform(0, 2 * np.pi))"], [268, "      paint the soft discs: through the globe they are small and upside do"], [269, "  for x, y, r, tint, power, ph, m in lights:"], [270, "    power = power * (72 + 28 * np.sin(TAU * m * t / DURATION + ph))"], [271, "    if lens is not None:"], [272, "      x, y, power = lens[0] * .62 * (x - lens[0]), lens[1] + .35 *"], [273, "      sx, sy = CELL_W / 55, CELL_H / 55"], [274, "      i0, i1 = max(int(x - r / sx) - 1, 0), min(int((x + r) / sx) + 2,"], [275, "      j0, j1 = max(int((y - r) / sy) - 1, 0), min(int((y + r) / sy) + 2,"], [286, "def water(side, up, lamp):"], [287, "  \"\"\"deep blue water, a warm halo round the tower\"\"\""], [288, "  halo = np.exp(-hypot(side, up) / .24)"], [325, "def place(p):"], [326, "  \"\"\"from the globe's own frame to the screen\"\"\""], [327, "  w = turn(p - np.array([0, HEART, 0]), a)"], [328, "  return project([...], w[..., 1] + 7 + abs(p.sin(a), w[..., 2])"], [331, "def whirl(g, u):"], [332, "  \"\"\"every flame's path: flung up off the floor, round the glass, and slo"], [333, "  rise = 1 - np.exp(-g1_np.maximum(0, 0) / .62)"], [350, "def blizzard(s, ch, rgb, zcell, s_lamp, t):"], [351, "  \"\"\"gold and white glitter, each flake flashing as it turns, warm share"], [352, "  @TOKYOASCII: w = whirl(s['flame'], t - KICK * DURATION)"], [437, "def turned_base(p, n, lamp):"], [438, "  \"\"\"polished walnut with a brass collar, lit by the window and by the gl"], [474, "def asciify(img, solid, dither):"], [475, "  \"\"\"the rendered picture becomes one character and one colour per cell:"], [575, "def play():"], [576, "  \"\"\"live preview in a truecolor terminal (ctrl-c to stop)\"\"\""]];
+let readerScroll = 0;
+
+function drawCodeEditor(now, x, y, w, h) {
+  ctx.save();
+  ctx.fillStyle = "#0d0f14";
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 10);
+  ctx.fill();
+  ctx.strokeStyle = "#262b38";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.fillStyle = "#151922";
+  ctx.fillRect(x + 1, y + 1, w - 2, 24);
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "600 11px monospace";
+  ctx.textBaseline = "middle";
+  ctx.fillText("snowdome_tokyo.py", x + 12, y + 13);
+
+  ctx.beginPath();
+  ctx.rect(x + 4, y + 26, w - 8, h - 30);
+  ctx.clip();
+
+  const lineH = 14;
+  const totalH = READER_LINES.length * lineH;
+  const speed = (typeof motionEnabled !== "undefined" && motionEnabled) ? 0.022 : 0;
+  readerScroll = (now * speed) % Math.max(1, totalH);
+
+  const activeIdx = Math.floor(readerScroll / lineH) % READER_LINES.length;
+  ctx.font = "500 10px monospace";
+  ctx.textBaseline = "top";
+
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < READER_LINES.length; i++) {
+      const [ln, code] = READER_LINES[i];
+      const py = y + 30 + (i * lineH - readerScroll) + pass * totalH;
+      if (py < y + 12 || py > y + h + lineH) continue;
+
+      if (i === activeIdx) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+        ctx.fillRect(x + 4, py - 1, w - 8, lineH);
+      }
+      ctx.fillStyle = "#64748b";
+      ctx.fillText(String(ln).padStart(3, " "), x + 10, py);
+
+      const trimmed = code.trim();
+      const tripleQuote = String.fromCharCode(34, 34, 34);
+      ctx.fillStyle = trimmed.startsWith("def ") ? "#c084fc"
+        : trimmed.startsWith(tripleQuote) ? "#f59e0b" : "#e2e8f0";
+      ctx.fillText(code, x + 44, py);
+    }
+  }
+  ctx.restore();
+}
+
+function loop(now) {
+  frames++;
+  if (now - fpsLast >= 1000) {
+    $("fpsBadge").textContent = `running · ${Math.round((frames * 1000) / (now - fpsLast))} fps`;
+    frames = 0; fpsLast = now;
+  }
+
+  const t = now / 1000;
+  ripples = ripples.filter((rp) => t - rp.t0 < 2.6);
+
+  if (mode === "video" && video.readyState >= 2) pctx.drawImage(video, 0, 0, cols, rows);
+  else if (mode === "image" && img) pctx.drawImage(img, 0, 0, cols, rows);
+  else drawDemo(t);
+
+  const data = pctx.getImageData(0, 0, cols, rows).data;
+  const artH = showEditor ? Math.floor(canvas.height * 0.72) : canvas.height;
+  const cw = canvas.width / cols, ch = artH / rows;
+  const style = $("styleSel").value, color = $("colorSel").value;
+  const shine = (t * 0.35) % 1.4;
+
+  ctx.fillStyle = "#060811";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (style === "glyphs" || style === "canal_tiles" || style === "code_reader_bar") {
+    ctx.font = `bold ${Math.max(2, ch * 1.05)}px monospace`;
+    ctx.textBaseline = "top";
+  }
+
+  for (let y = 0; y < rows; y++) {
+    const py = y * ch;
+    for (let x = 0; x < cols; x++) {
+      let boost = 0, dxShift = 0, dyShift = 0;
+      if (style === "canal_tiles" && motionEnabled) {
+        boost += Math.exp(-Math.pow(((x / cols + y / rows) * 0.7 - shine) * 9, 2)) * 48;
+      }
+      if (ripplesEnabled && ripples.length) {
+        for (let i = 0; i < ripples.length; i++) {
+          const rp = ripples[i], age = t - rp.t0, rad = age * 22;
+          const dx = x - rp.x, dy = y - rp.y, d = Math.hypot(dx, dy);
+          if (Math.abs(d - rad) < 6.5) {
+            const w = Math.cos((d - rad) * 0.7) * Math.exp(-age * 1.1);
+            boost += w * 38;
+            if (d > 0.001) { dxShift += (dx / d) * w * 2.2; dyShift += (dy / d) * w * 2.2; }
+          }
+        }
+      }
+      const sx = Math.max(0, Math.min(cols - 1, Math.round(x + dxShift)));
+      const sy = Math.max(0, Math.min(rows - 1, Math.round(y + dyShift)));
+      const idx = (sy * cols + sx) * 4, r = data[idx], g = data[idx + 1], b = data[idx + 2];
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      if (lum < 0.04 && boost <= 2) continue;
+      ctx.fillStyle = tint(r, g, b, color, boost);
+      const px = x * cw;
+      if (style === "dots") {
+        ctx.beginPath(); ctx.arc(px + cw * .5, py + ch * .5, Math.max(0.5, Math.min(cw, ch) * .44 * (.35 + lum * .75)), 0, Math.PI * 2); ctx.fill();
+      } else if (style === "squares") {
+        ctx.fillRect(px + cw * .12, py + ch * .12, Math.max(0.6, cw * .76), Math.max(0.6, ch * .76));
+      } else {
+        const gch = GLYPHS[Math.min(GLYPHS.length - 1, (lum * GLYPHS.length) | 0)];
+        if (gch !== " ") ctx.fillText(gch, px, py);
+      }
+    }
+  }
+
+  if (showEditor) {
+    drawCodeEditor(now, 14, artH + 8, canvas.width - 28, canvas.height - artH - 22);
+  }
+  requestAnimationFrame(loop);
+}
+
+applyCols(DEFAULT_COLS);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
